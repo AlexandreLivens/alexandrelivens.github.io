@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://alexandrelivens.github.io/sitemap.xml
