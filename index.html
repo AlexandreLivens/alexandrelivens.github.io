@@ -112,6 +112,10 @@ footer{margin-top:54px}
 [dir="rtl"] .site-footer .legal-links a::after{transform:rotate(225deg)}
 @media (hover:hover) and (pointer:fine){.site-footer .legal-links a:hover{background:#234043;border-color:var(--accent)}}.site-footer .legal-links a:focus-visible{background:#234043;border-color:var(--accent)}
 .site-footer .legal-links a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+/* Pointer taps must not leave the closed tile highlighted; keep keyboard focus accessible. */
+.site-footer[data-legal-pointer] .legal-links a:focus-visible{outline:none}
+.site-footer[data-legal-pointer] .legal-links a[aria-expanded="false"]:focus{background:#1a2c2e;border-color:#3b5557}
+.site-footer[data-legal-pointer] .legal-content summary:focus-visible{outline:none}
 .site-footer .legal-content{margin:0;max-width:none}
 .site-footer .legal-content details{margin:14px 0 0;padding:14px;border:1px solid var(--line);border-radius:11px;background:#142022}
 .site-footer .legal-content details:target{outline:1px solid var(--accent);outline-offset:2px;scroll-margin-top:16px}
@@ -262,6 +266,10 @@ $('share-plain').addEventListener('click',()=>share(false));$('share-send').addE
 const types={buy:'Acheter un bien',sell:'Vendre un bien',value:'Estimer un bien',opportunity:'Proposer une opportunité immobilière'};function projectUI(){const t=$('project-type').value;$('budget-label').hidden=t!=='buy';$('estimate-note').hidden=t!=='value';}
 $('project-open').addEventListener('click',e=>{e.preventDefault();projectUI();open('project-dialog')});$('project-type').addEventListener('change',projectUI);$('project-form').addEventListener('submit',e=>{e.preventDefault();const type=$('project-type').value;const parts=[tr('Bonjour Alexandre,'),'',tr('Projet')+': '+tr(types[type])];for(const [id,key] of [['project-name','Prénom'],['project-area','Secteur'],['project-budget','Budget (facultatif)'],['project-detail','Précisions (facultatif)']]){if(id==='project-budget'&&type!=='buy')continue;const val=$(id).value.trim();if(val)parts.push(tr(key)+': '+val);}location.href='mailto:alexandre.livens06@gmail.com?subject='+encodeURIComponent('Projet immobilier — '+types[type])+'&body='+encodeURIComponent(parts.join('\n'));});
 const legalLinks=[...document.querySelectorAll('.legal-links a')],legalPanels=[...document.querySelectorAll('.legal-content details')];
+const legalFooter=document.querySelector('.site-footer');
+legalFooter.addEventListener('pointerdown',()=>legalFooter.setAttribute('data-legal-pointer',''));
+document.addEventListener('keydown',()=>legalFooter.removeAttribute('data-legal-pointer'),true);
+const legalKeyboard=e=>e.detail===0&&!legalFooter.hasAttribute('data-legal-pointer');
 const legalTarget=()=>legalPanels.find(d=>'#'+d.id===location.hash);
 function updateLegalLinks(){legalLinks.forEach(a=>{const panel=legalPanels.find(d=>'#'+d.id===a.hash);a.setAttribute('aria-expanded',String(Boolean(panel?.open)));});}
 function setLegalHash(panel){try{if(panel||legalTarget())history.replaceState(history.state,'',location.pathname+location.search+(panel?'#'+panel.id:''));}catch{}}
@@ -269,9 +277,9 @@ function openLegalPanel(panel){legalPanels.forEach(d=>{d.open=d===panel;});updat
 const motionPreference=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
 let legalScrollFrame=0;
 function scrollLegal(element,block='start'){if(!element)return;cancelAnimationFrame(legalScrollFrame);legalScrollFrame=requestAnimationFrame(()=>element.scrollIntoView({block,inline:'nearest',behavior:motionPreference()}));}
-function closeLegalPanel(panel){openLegalPanel(null);const link=legalLinks.find(a=>a.hash==='#'+panel.id);link?.focus({preventScroll:true});scrollLegal(link,'center');}
-legalLinks.forEach(a=>{const panel=legalPanels.find(d=>'#'+d.id===a.hash);if(!panel)return;a.setAttribute('aria-controls',panel.id);a.setAttribute('aria-expanded','false');a.addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button>0)return;e.preventDefault();if(panel.open){closeLegalPanel(panel);}else{openLegalPanel(panel);scrollLegal(panel,'start');}});});
-legalPanels.forEach(panel=>{panel.querySelector('summary')?.addEventListener('click',e=>{if(panel.open){e.preventDefault();closeLegalPanel(panel);}});});
+function closeLegalPanel(panel,keyboard){openLegalPanel(null);const link=legalLinks.find(a=>a.hash==='#'+panel.id);if(keyboard){link?.focus({preventScroll:true});}else{if(legalFooter.contains(document.activeElement))document.activeElement?.blur();link?.blur();}scrollLegal(link,'center');}
+legalLinks.forEach(a=>{const panel=legalPanels.find(d=>'#'+d.id===a.hash);if(!panel)return;a.setAttribute('aria-controls',panel.id);a.setAttribute('aria-expanded','false');a.addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button>0)return;e.preventDefault();const keyboard=legalKeyboard(e);if(!keyboard)legalFooter.setAttribute('data-legal-pointer','');if(panel.open){closeLegalPanel(panel,keyboard);}else{openLegalPanel(panel);if(!keyboard)a.blur();scrollLegal(panel,'start');}});});
+legalPanels.forEach(panel=>{panel.querySelector('summary')?.addEventListener('click',e=>{if(panel.open){e.preventDefault();const keyboard=legalKeyboard(e);if(!keyboard)legalFooter.setAttribute('data-legal-pointer','');closeLegalPanel(panel,keyboard);}});});
 window.addEventListener('hashchange',()=>{const panel=legalTarget();legalPanels.forEach(d=>{d.open=d===panel;});updateLegalLinks();});
 const initialLegal=legalTarget();if(initialLegal)openLegalPanel(initialLegal);else updateLegalLinks();
 })();
