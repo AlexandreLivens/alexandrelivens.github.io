@@ -1,5 +1,5 @@
 /* Static public resources only. No forms, trackers or external services. */
-const CACHE = 'riviera-card-public-v20270102-12';
+const CACHE = 'riviera-card-public-v20270102-13';
 const ASSETS = ['/', '/portrait-alexandre.jpg', '/QR.png', '/favicon.svg', '/manifest.webmanifest', '/icon-180.png', '/icon-192.png', '/icon-512.png', '/languages-iso639-3.json', '/contact/Alexandre-Livens.vcf'];
 const paths = new Set(ASSETS.map(path => new URL(path, self.location.origin).pathname));
 self.addEventListener('install', event => {
