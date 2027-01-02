@@ -66,6 +66,11 @@ function assistant_(input) {
   const question=clean_(input.question,1200),lang=clean_(input.language,20)||'fr';
   if(!question)return {ok:false,error:'invalid'};
   const gate=guard_('assistant',null,60);if(!gate.ok)return gate;
+  // Weather for Cannes by default. A visitor can specify another city; do not infer a precise location.
+  if(/\b(meteo|météo|weather|temperature|température|quel temps|погода)\b/i.test(question)) {
+    const requested=weatherCity_(question);
+    if(requested)return weather_(requested,lang);
+  }
   const key=props.getProperty('GEMINI_API_KEY');
   if(!key)return {ok:false,error:'unavailable'};
   // No Google Search grounding: it is not included in this model's free tier.
@@ -80,3 +85,43 @@ function assistant_(input) {
 }
 // Run only to authorize MailApp's send-only scope without sending a test email.
 function checkMailAuthorization(){return MailApp.getRemainingDailyQuota();}
+
+function weatherCity_(q) {
+  const match=q.match(/(?:\b(?:à|a|in|at|pour)\s+)([\p{L}][\p{L} .'-]{1,60})(?:\?|$)/iu);
+  if(match){const place=match[1].replace(/\b(aujourd'hui|aujourd’hui|aujourd hui|demain|today|tomorrow)\b/gi,'').trim();if(place)return place;}
+  return 'Cannes, France';
+}
+function weather_(city,lang){
+  try{
+    const cache=CacheService.getScriptCache();
+    const cacheKey='weather:'+Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,city.toLowerCase())).slice(0,30);
+    let output=cache.get(cacheKey);
+    if(output)return JSON.parse(output);
+    let lat,lon,label;
+    if(/^cannes(?:,\s*france)?$/i.test(city)){lat=43.5528;lon=7.0174;label='Cannes, France';}
+    else{
+      // Nominatim: single user-triggered query, at most one per second globally, cached by weather result.
+      const lock=LockService.getScriptLock();
+      if(!lock.tryLock(3000))return {ok:false,error:'busy'};
+      try{
+        const props=PropertiesService.getScriptProperties(),last=Number(props.getProperty('last_geocode')||0);
+        if(Date.now()-last<1100)Utilities.sleep(1100-(Date.now()-last));
+        props.setProperty('last_geocode',String(Date.now()));
+        const res=UrlFetchApp.fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(city),{headers:{'User-Agent':'AlexandreIA/1.0 (alexandrelivens.github.io; alexandre.livens06@gmail.com)'},muteHttpExceptions:true});
+        if(res.getResponseCode()!==200)return {ok:false,error:'unavailable'};
+        const data=JSON.parse(res.getContentText());if(!data.length)return {ok:false,error:'unknown_city'};
+        lat=Number(data[0].lat);lon=Number(data[0].lon);label=String(data[0].display_name||city);
+      }finally{lock.releaseLock();}
+    }
+    const res=UrlFetchApp.fetch('https://api.met.no/weatherapi/locationforecast/2.0/compact?lat='+lat.toFixed(4)+'&lon='+lon.toFixed(4),{headers:{'User-Agent':'AlexandreIA/1.0 (alexandrelivens.github.io; alexandre.livens06@gmail.com)'},muteHttpExceptions:true});
+    if(res.getResponseCode()!==200)return {ok:false,error:'unavailable'};
+    const body=JSON.parse(res.getContentText()),series=body.properties.timeseries;
+    const point=series.find(x=>new Date(x.time).getTime()>=Date.now())||series[0];
+    const d=point.data.instant.details,precip=point.data.next_1_hours?.details?.precipitation_amount;
+    const when=Utilities.formatDate(new Date(point.time),'UTC','yyyy-MM-dd HH:mm')+' UTC';
+    const en=lang.startsWith('en'),ru=lang.startsWith('ru');
+    const answer=en?'Latest available forecast for '+label+' ('+when+'): '+d.air_temperature+' °C; wind '+d.wind_speed+' m/s'+(Number.isFinite(precip)?'; precipitation next hour '+precip+' mm':'')+'. Source: MET Norway.':ru?'Ближайший прогноз для '+label+' ('+when+'): '+d.air_temperature+' °C; ветер '+d.wind_speed+' м/с'+(Number.isFinite(precip)?'; осадки в следующий час '+precip+' мм':'')+'. Источник: MET Norway.':'Prévision la plus proche pour '+label+' ('+when+') : '+d.air_temperature+' °C ; vent '+d.wind_speed+' m/s'+(Number.isFinite(precip)?' ; précipitations dans l’heure suivante '+precip+' mm':'')+'. Source : MET Norway.';
+    const result={ok:true,answer,verified:true,sources:[{title:'MET Norway — Locationforecast',url:'https://api.met.no/weatherapi/locationforecast/2.0/documentation'},{title:'© OpenStreetMap contributors',url:'https://www.openstreetmap.org/copyright'}]};
+    cache.put(cacheKey,JSON.stringify(result),600);return result;
+  }catch(e){return {ok:false,error:'unavailable'};}
+}
