@@ -1,0 +1,12 @@
+# Alexandre IA — passerelle Google Apps Script
+État : code prêt, **non déployé**. Le site GitHub est statique ; cette passerelle doit être déployée dans le compte Google professionnel d’Alexandre et testée avant activation.
+
+1. Dans Google Drive, créer un projet Google Apps Script dans le compte alexandre.livens06@gmail.com (ou via https://script.google.com/). Nom : Alexandre IA — Contact et assistant.
+2. Copier Code.gs. Dans les propriétés du script, CONTACT_ENABLED=false et AI_ENABLED=false initialement.
+3. Autoriser uniquement les droits nécessaires à MailApp (envoi, pas lecture Gmail), exécuter checkMailAuthorization sans envoi et déployer comme application web exécutée par le propriétaire, accès visiteurs anonymes. Ne jamais rendre accessibles le Drive, la boîte Gmail ou l'Agenda.
+4. Tester avec une demande synthétique autorisée, vérifier sur le site et dans Gmail. CONTACT_ENABLED=true uniquement après validation. La destination est codée côté serveur, le quota local est de 30 demandes/jour. Le code refuse les champs invalides et les doublons par référence ; ne pas rejouer automatiquement une soumission incertaine.
+5. Pour l'IA : créer une clé dédiée à un projet Gemini **Free Tier sans facturation activée**. Stocker uniquement dans les propriétés privées du script (GEMINI_API_KEY), jamais sur GitHub ni dans le navigateur. AI_ENABLED=true seulement après vérification de la gratuité, de la confidentialité et d'un vrai test. Gemini 3.1 Flash-Lite permet l'inférence texte gratuite, mais la recherche Google en temps réel n'est pas disponible dans ce niveau. L'IA indique ses limites et ne fabrique pas de sources. Maximum 60 appels/jour localement, en plus des quotas Google.
+6. Renseigner l’URL /exec vérifiée dans siteGateway de index.html, confirmer que le postMessage provient d'une origine Google et correspond à l'identifiant aléatoire du formulaire. Sur iPhone et Android vérifier la vraie confirmation de réception. Pour la météo, une source temps réel indépendante doit être intégrée (MET Norway propose des données météo libres commerciales, API à utiliser côté serveur).
+7. Ajouter une information de traitement par Google et de non-transmission des données personnelles au modèle dans la politique de confidentialité lorsque le service est activé.
+
+Documentation : https://developers.google.com/apps-script/guides/web ; https://developers.google.com/apps-script/reference/mail/mail-app ; https://aistudio.google.com/docs/pricing .
